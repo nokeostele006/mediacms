@@ -11,7 +11,7 @@ from django.core.mail import EmailMessage
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.utils.html import strip_tags
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.clickjacking import xframe_options_exempt
 
 from cms.version import VERSION
 from files.methods import get_interactive_email_connection, user_allowed_to_upload
@@ -309,7 +309,6 @@ def _timestamp_to_seconds(value):
     return hours * 3600 + minutes * 60 + seconds + millis / 1000.0
 
 
-@csrf_exempt
 @login_required
 def video_chapters(request, friendly_token):
     if not request.method == "POST":
@@ -548,7 +547,6 @@ def edit_chapters(request):
     )
 
 
-@csrf_exempt
 @login_required
 def trim_video(request, friendly_token):
     if not settings.ALLOW_VIDEO_TRIMMER:
@@ -628,6 +626,7 @@ def edit_video(request):
     )
 
 
+@xframe_options_exempt
 def embed_media(request):
     """Embed media view"""
 

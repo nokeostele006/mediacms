@@ -5,9 +5,21 @@ import tempfile
 os.environ.setdefault("TESTING", "True")
 
 from .settings import *  # noqa: E402,F401,F403
-from .settings import BASE_DIR, DATABASES  # noqa: E402
+from .settings import BASE_DIR, DATABASES, REST_FRAMEWORK  # noqa: E402
 
 CELERY_TASK_ALWAYS_EAGER = True
+
+# Throttling is exercised explicitly where relevant; the shared process-wide
+# LocMem cache would otherwise make unrelated tests hit the login limit.
+REST_FRAMEWORK = {
+    **REST_FRAMEWORK,
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "10000/min",
+        "user": "100000/min",
+        "login": "10000/min",
+        "token": "10000/min",
+    },
+}
 
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 

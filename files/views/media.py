@@ -5,7 +5,6 @@ from django.contrib.postgres.search import SearchQuery
 from django.db.models import Count, F, Prefetch, Q, prefetch_related_objects
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
@@ -1249,7 +1248,6 @@ class MediaSearch(APIView):
             return paginator.get_paginated_response(serializer.data)
 
 
-@csrf_exempt
 @require_POST
 def media_share(request, friendly_token):
     """Mark a media item as shared when the owner embeds it via the LTI plugin."""

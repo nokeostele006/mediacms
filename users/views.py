@@ -24,8 +24,10 @@ from rest_framework.parsers import (
 )
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from cms.authentication import token_is_expired
 from cms.permissions import IsUserOrManager
 from files.methods import (
     get_interactive_email_connection,
@@ -463,6 +465,8 @@ class UserWhoami(generics.RetrieveAPIView):
 class UserToken(APIView):
     parser_classes = (JSONParser,)
     permission_classes = (permissions.IsAuthenticated,)
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "token"
 
     @swagger_auto_schema(
         tags=['Users'],
@@ -472,6 +476,9 @@ class UserToken(APIView):
     )
     def get(self, request, *args, **kwargs):
         token = Token.objects.filter(user=request.user).first()
+        if token and token_is_expired(token):
+            token.delete()
+            token = None
         if not token:
             token = Token.objects.create(user=request.user)
 
@@ -481,6 +488,8 @@ class UserToken(APIView):
 class LoginView(APIView):
     permission_classes = (permissions.AllowAny,)
     global_login_exempt = True
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "login"
     serializer_class = LoginSerializer
     parser_classes = (MultiPartParser, FormParser, FileUploadParser)
 

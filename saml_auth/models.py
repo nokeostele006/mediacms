@@ -80,4 +80,11 @@ class SAMLConfiguration(models.Model):
         }
         provider_settings["email_verified"] = self.verified_email
         provider_settings["email_authentication"] = self.email_authentication
+        # Configurations created through the admin have no UI for advanced
+        # security options, so require a signed assertion here.
+        provider_settings["advanced"] = {
+            "strict": True,
+            "want_assertion_signed": True,
+            "want_message_signed": False,
+        }
         return provider_settings

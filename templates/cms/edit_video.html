@@ -7,6 +7,7 @@
 {% block topimports %}
 <link href="{% static 'video_editor/video-editor.css' %}?v={{ VERSION }}" rel="preload" as="style">
 <link href="{% static 'video_editor/video-editor.css' %}?v={{ VERSION }}" rel="stylesheet">
+{% include "cms/csrf_fetch.html" %}
 <script src="{% static 'video_editor/video-editor.js' %}?v={{ VERSION }}"></script>
 
 <script>
