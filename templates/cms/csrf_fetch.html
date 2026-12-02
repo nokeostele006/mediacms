@@ -18,7 +18,7 @@ CSRF protection instead of being csrf_exempt.
         var method = (init.method || (resource && resource.method) || 'GET').toUpperCase();
         var sameOrigin = url.indexOf('/') === 0 || url.indexOf(window.location.origin) === 0;
         if (sameOrigin && ['GET', 'HEAD', 'OPTIONS', 'TRACE'].indexOf(method) === -1) {
-            var headers = new Headers(init.headers || {});
+            var headers = new Headers(init.headers || (resource && resource.headers) || {});
             if (!headers.has('X-CSRFToken')) {
                 headers.set('X-CSRFToken', token);
             }
