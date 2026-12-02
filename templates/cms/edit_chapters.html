@@ -7,6 +7,7 @@
 {% block topimports %}
 <link href="{% static 'chapters_editor/chapters-editor.css' %}?v={{ VERSION }}" rel="preload" as="style">
 <link href="{% static 'chapters_editor/chapters-editor.css' %}?v={{ VERSION }}" rel="stylesheet">
+{% include "cms/csrf_fetch.html" %}
 <script src="{% static 'chapters_editor/chapters-editor.js' %}?v={{ VERSION }}"></script>
 
 <script>

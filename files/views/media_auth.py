@@ -13,6 +13,7 @@ from django.utils.http import content_disposition_header
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_safe
 
+from ..access_cache import access_generation, media_generation
 from ..methods import is_mediacms_editor
 from ..models import Category, Media, Subtitle
 
@@ -102,7 +103,7 @@ def _resolve_uid(relpath):
 
 def _category_by_stored_path(relpath):
     """(id, whether it is RBAC) of the category whose poster this file is, or (None, False)"""
-    path_key = f"xaccel:category:{relpath}"
+    path_key = f"xaccel:category:{relpath}:{access_generation()}"
     cached = cache.get(path_key)
     if cached is not None:
         return cached
@@ -144,8 +145,8 @@ def _lookup_state(uid):
     return value
 
 
-def _cached_decision(subject, user, decide):
-    cache_key = f"xaccel:auth:{subject}:{user.id if user.is_authenticated else 'anon'}"
+def _cached_decision(subject, user, decide, generation=""):
+    cache_key = f"xaccel:auth:{subject}:{user.id if user.is_authenticated else 'anon'}:{generation}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
@@ -201,14 +202,15 @@ def media_auth(request):
     user = request.user
 
     if relpath.startswith(CATEGORIES_PREFIX):
-        allowed = _cached_decision(f"category:{relpath}", user, lambda: _decide_category(relpath, user))
+        allowed = _cached_decision(f"category:{relpath}", user, lambda: _decide_category(relpath, user), access_generation())
         return HttpResponse(status=204 if allowed else 403)
 
     uid = _resolve_uid(relpath)
     if not uid:
         return HttpResponse(status=403)
 
-    allowed = _cached_decision(uid, user, lambda: _decide(uid, user))
+    generation = f"{media_generation(uid)}:{access_generation()}"
+    allowed = _cached_decision(uid, user, lambda: _decide(uid, user), generation)
     return HttpResponse(status=204 if allowed else 403)
 
 

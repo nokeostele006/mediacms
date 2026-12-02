@@ -170,7 +170,26 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": [
         "rest_framework.parsers.JSONParser",
     ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "120/min",
+        "user": "600/min",
+        # Login and token minting are deliberately much stricter.
+        "login": "5/min",
+        "token": "10/min",
+    },
 }
+
+# DRF throttling identifies clients from X-Forwarded-For. nginx appends the
+# real peer address, so trust exactly one hop; see deploy/docker/nginx*.conf.
+NUM_PROXIES = 1
+
+# Lifetime of DRF API tokens, in seconds. Set to None to disable expiry.
+# Tokens older than this are rejected and removed on first use.
+AUTH_TOKEN_TTL = 60 * 60 * 24 * 30
 
 
 # In docker, deploy/docker/entrypoint.sh ensures the SECRET_KEY env var is
@@ -212,6 +231,9 @@ USE_X_ACCEL_REDIRECT = True
 # omitted (upload state, not playback).
 X_ACCEL_PROTECTED_PATHS = ["encoded", "hls", "original"]
 X_ACCEL_AUTH_CACHE_SECONDS = 300
+# Access decisions are versioned in the cache; writes to Media, MediaPermission
+# and RBAC bump the version so revocation does not wait for this TTL.
+
 
 FFMPEG_COMMAND = "ffmpeg"  # this is the path
 FFPROBE_COMMAND = "ffprobe"  # this is the path
@@ -261,7 +283,9 @@ CONCURRENT_UPLOADS = True
 CHUNKS_DONE_PARAM_NAME = "done"
 FILE_STORAGE = "django.core.files.storage.DefaultStorage"
 
-X_FRAME_OPTIONS = "ALLOWALL"
+# Clickjacking protection. Pages that are intentionally embeddable (the media
+# embed page and the LTI launch views) opt out individually.
+X_FRAME_OPTIONS = "SAMEORIGIN"
 EMAIL_BACKEND = "djcelery_email.backends.CeleryEmailBackend"
 CELERY_EMAIL_TASK_CONFIG = {
     "queue": "short_tasks",

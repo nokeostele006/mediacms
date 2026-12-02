@@ -1,7 +1,19 @@
+from datetime import timedelta
+
 from django.conf import settings
+from django.utils import timezone
 from rest_framework import authentication, exceptions
 
 NOT_APPROVED_MESSAGE = "User account not approved."
+TOKEN_EXPIRED_MESSAGE = "Token has expired."
+
+
+def token_is_expired(token):
+    """True when the token is older than ``settings.AUTH_TOKEN_TTL`` seconds."""
+    ttl = getattr(settings, "AUTH_TOKEN_TTL", None)
+    if not ttl:
+        return False
+    return token.created < timezone.now() - timedelta(seconds=ttl)
 
 
 def ensure_approved(user):
@@ -26,7 +38,15 @@ class BasicAuthentication(ApprovalRequiredMixin, authentication.BasicAuthenticat
 
 
 class TokenAuthentication(ApprovalRequiredMixin, authentication.TokenAuthentication):
-    pass
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result is None:
+            return None
+        token = result[1]
+        if token_is_expired(token):
+            token.delete()
+            raise exceptions.AuthenticationFailed(TOKEN_EXPIRED_MESSAGE)
+        return result
 
 
 class GlobalLoginRequiredAuthentication(authentication.BaseAuthentication):

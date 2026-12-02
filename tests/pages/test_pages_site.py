@@ -21,6 +21,10 @@ def factory_request(path, user=None):
 
 
 class StaticPagesTest(TestCase):
+    def test_pages_cannot_be_framed_by_third_party_sites(self):
+        response = self.client.get("/about")
+        self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
+
     def test_about_shows_the_version_when_no_about_page_exists(self):
         response = self.client.get("/about")
         self.assertTemplateUsed(response, "cms/about.html")

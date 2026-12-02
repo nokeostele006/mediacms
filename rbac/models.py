@@ -1,7 +1,7 @@
 from allauth.socialaccount.models import SocialApp
 from django.conf import settings
-from django.db import models
-from django.db.models.signals import m2m_changed
+from django.db import models, transaction
+from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch import receiver
 from django.utils.crypto import get_random_string
 
@@ -71,6 +71,13 @@ def handle_rbac_group_categories_change(sender, instance, action, pk_set, **kwar
     """
     Signal handler for when categories are added to or removed from an RBACGroup.
     """
+    from files.access_cache import invalidate_access
+
+    # Any change here can grant or revoke access to every media item in the
+    # category, so drop the cached decisions before the provider sync below.
+    invalidate_access()
+    transaction.on_commit(invalidate_access)
+
     if not getattr(settings, 'USE_IDENTITY_PROVIDERS', False):
         return
 
@@ -94,3 +101,13 @@ def handle_rbac_group_categories_change(sender, instance, action, pk_set, **kwar
             category = Category.objects.get(pk=category_id)
 
             IdentityProviderCategoryMapping.objects.filter(identity_provider=instance.identity_provider, name=instance.uid, map_to=category).delete()
+
+
+@receiver(post_save, sender=RBACMembership)
+@receiver(post_delete, sender=RBACMembership)
+def handle_rbac_membership_change(sender, instance, **kwargs):
+    """A membership change grants or revokes cached media access."""
+    from files.access_cache import invalidate_access
+
+    invalidate_access()
+    transaction.on_commit(invalidate_access)

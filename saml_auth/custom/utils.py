@@ -95,7 +95,10 @@ def build_saml_config(request, provider_config, org):
         "signatureAlgorithm": avd.get("signature_algorithm", OneLogin_Saml2_Constants.RSA_SHA256),
         "signMetadata": avd.get("metadata_signed", False),
         "wantAssertionsEncrypted": avd.get("want_assertion_encrypted", False),
-        "wantAssertionsSigned": avd.get("want_assertion_signed", False),
+        # Fail closed: require a signature on the assertion by default. An IdP
+        # that signs the response instead can opt in with want_message_signed
+        # and want_assertion_signed=False, but both may not be disabled together.
+        "wantAssertionsSigned": avd.get("want_assertion_signed", True),
         "wantMessagesSigned": avd.get("want_message_signed", False),
         "nameIdEncrypted": avd.get("name_id_encrypted", False),
         "wantNameIdEncrypted": avd.get("want_name_id_encrypted", False),
@@ -105,6 +108,9 @@ def build_saml_config(request, provider_config, org):
         "wantAttributeStatement": avd.get("want_attribute_statement", True),
         "allowRepeatAttributeName": avd.get("allow_repeat_attribute_name", True),
     }
+    if not (security_config["wantAssertionsSigned"] or security_config["wantMessagesSigned"]):
+        raise ImproperlyConfigured("SAML: at least one of want_assertion_signed or want_message_signed must be enabled")
+
     saml_config = {
         "strict": avd.get("strict", True),
         "security": security_config,

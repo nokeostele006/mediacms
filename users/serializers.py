@@ -3,7 +3,7 @@ from django.contrib.auth import authenticate
 from rest_framework import serializers
 from rest_framework.authtoken.models import Token
 
-from cms.authentication import NOT_APPROVED_MESSAGE
+from cms.authentication import NOT_APPROVED_MESSAGE, token_is_expired
 
 from .models import User
 
@@ -132,6 +132,9 @@ class LoginSerializer(serializers.Serializer):
             raise serializers.ValidationError(NOT_APPROVED_MESSAGE)
 
         token = Token.objects.filter(user=user).first()
+        if token and token_is_expired(token):
+            token.delete()
+            token = None
         if not token:
             token = Token.objects.create(user=user)
 

@@ -94,6 +94,10 @@ class SAMLConfigurationModelTest(TestCase):
         self.assertEqual(provider_settings["attribute_mapping"]["groups"], "isMemberOf")
         self.assertTrue(provider_settings["email_verified"])
         self.assertFalse(provider_settings["email_authentication"])
+        # Admin-created configurations have no advanced security UI, so the
+        # generated provider settings must still require a signed assertion.
+        self.assertTrue(provider_settings["advanced"]["want_assertion_signed"])
+        self.assertTrue(provider_settings["advanced"]["strict"])
 
     def test_provider_settings_include_sp_keys_when_set(self):
         provider_settings = make_configuration(self.app, sp_cert="SPCERT", sp_private_key="SPKEY").saml_provider_settings
@@ -157,6 +161,8 @@ class SAMLUtilsTest(TestCase):
         self.assertFalse(config["security"]["authnRequestsSigned"])
         self.assertTrue(config["security"]["rejectDeprecatedAlgorithm"])
         self.assertEqual(config["security"]["signatureAlgorithm"], OneLogin_Saml2_Constants.RSA_SHA256)
+        self.assertTrue(config["security"]["wantAssertionsSigned"])
+        self.assertFalse(config["security"]["wantMessagesSigned"])
         self.assertNotIn("contactPerson", config)
         self.assertNotIn("organization", config)
         self.assertIn("entityId", config["sp"])
@@ -175,6 +181,23 @@ class SAMLUtilsTest(TestCase):
         self.assertEqual(config["idp"]["singleLogoutService"], {"url": "https://idp/slo"})
         self.assertEqual(config["contactPerson"], provider_config["contact_person"])
         self.assertEqual(config["organization"], provider_config["organization"])
+
+    def test_saml_config_rejects_unsigned_assertions_and_messages(self):
+        provider_config = {
+            "idp": {"entity_id": "urn:idp", "x509cert": "CERT", "sso_url": "https://idp/sso"},
+            "advanced": {"want_assertion_signed": False, "want_message_signed": False},
+        }
+        with self.assertRaises(ImproperlyConfigured):
+            utils.build_saml_config(self.factory.get("/"), provider_config, "utils-org")
+
+    def test_saml_config_allows_message_signing_instead_of_assertion_signing(self):
+        provider_config = {
+            "idp": {"entity_id": "urn:idp", "x509cert": "CERT", "sso_url": "https://idp/sso"},
+            "advanced": {"want_assertion_signed": False, "want_message_signed": True},
+        }
+        config = utils.build_saml_config(self.factory.get("/"), provider_config, "utils-org")
+        self.assertFalse(config["security"]["wantAssertionsSigned"])
+        self.assertTrue(config["security"]["wantMessagesSigned"])
 
     def test_saml_config_with_metadata_url_uses_remote_metadata(self):
         remote = {"idp": {"entityId": "urn:remote"}}

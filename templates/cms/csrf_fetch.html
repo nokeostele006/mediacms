@@ -1,0 +1,30 @@
+{% comment %}
+The trim and chapters editors are prebuilt bundles that POST JSON to
+/api/v1/media/<id>/... without an X-CSRFToken header. Emit the CSRF cookie and
+teach window.fetch to add the header, so those endpoints can keep the standard
+CSRF protection instead of being csrf_exempt.
+{% endcomment %}
+<div hidden aria-hidden="true">{% csrf_token %}</div>
+<script>
+(function () {
+    if (!window.fetch) { return; }
+    var input = document.querySelector('input[name="csrfmiddlewaretoken"]');
+    if (!input || !input.value) { return; }
+    var token = input.value;
+    var originalFetch = window.fetch;
+    window.fetch = function (resource, init) {
+        init = init || {};
+        var url = typeof resource === 'string' ? resource : (resource && resource.url) || '';
+        var method = (init.method || (resource && resource.method) || 'GET').toUpperCase();
+        var sameOrigin = url.indexOf('/') === 0 || url.indexOf(window.location.origin) === 0;
+        if (sameOrigin && ['GET', 'HEAD', 'OPTIONS', 'TRACE'].indexOf(method) === -1) {
+            var headers = new Headers(init.headers || {});
+            if (!headers.has('X-CSRFToken')) {
+                headers.set('X-CSRFToken', token);
+            }
+            init.headers = headers;
+        }
+        return originalFetch.call(this, resource, init);
+    };
+})();
+</script>
